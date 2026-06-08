@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enhanced SDD Workflow — Plan Quality Judge 设计文档</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222536;
+      --border: #2e3248;
+      --accent: #7c6af7;
+      --accent2: #4fc3f7;
+      --accent3: #66bb6a;
+      --warn: #ffa726;
+      --danger: #ef5350;
+      --text: #e2e4f0;
+      --muted: #7b80a0;
+      --code-bg: #13151e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      font-size: 15px;
+    }
+    a { color: var(--accent2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Layout */
+    .page { max-width: 1100px; margin: 0 auto; padding: 48px 32px 80px; }
+
+    /* Header */
+    .hero {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 40px;
+      margin-bottom: 48px;
+    }
+    .hero-tag {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-bottom: 16px;
+    }
+    .hero h1 {
+      font-size: 36px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+      line-height: 1.2;
+    }
+    .hero h1 span { color: var(--accent); }
+    .hero-sub {
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 700px;
+    }
+    .hero-meta {
+      margin-top: 20px;
+      display: flex;
+      gap: 24px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .hero-meta span { display: flex; align-items: center; gap: 6px; }
+
+    /* Section */
+    .section { margin-bottom: 56px; }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      letter-spacing: -0.01em;
+    }
+    h3 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+    p { margin-bottom: 14px; color: var(--text); }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .card.accent-left { border-left: 3px solid var(--accent); }
+    .card.accent-left-green { border-left: 3px solid var(--accent3); }
+    .card.accent-left-warn { border-left: 3px solid var(--warn); }
+    .card.accent-left-blue { border-left: 3px solid var(--accent2); }
+    .card.accent-left-red { border-left: 3px solid var(--danger); }
+
+    /* Code */
+    pre, code {
+      font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13px;
+    }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+      line-height: 1.6;
+    }
+    code {
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      color: var(--accent2);
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    th {
+      background: var(--surface2);
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface2); }
+
+    /* Workflow diagram */
+    .flow {
+      display: flex;
+      align-items: flex-start;
+      gap: 0;
+      margin: 24px 0;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+    .flow-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 120px;
+    }
+    .flow-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      width: 110px;
+    }
+    .flow-box.new {
+      border-color: var(--accent);
+      background: rgba(124, 106, 247, 0.1);
+      color: var(--accent);
+    }
+    .flow-box.gate { border-color: var(--accent2); }
+    .flow-box.judge { border-color: var(--warn); color: var(--warn); background: rgba(255, 167, 38, 0.08); }
+    .flow-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      text-align: center;
+    }
+    .flow-arrow {
+      display: flex;
+      align-items: flex-start;
+      padding-top: 14px;
+      color: var(--border);
+      font-size: 20px;
+      min-width: 28px;
+      justify-content: center;
+    }
+
+    /* Judge dimensions */
+    .dim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .dim-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .dim-card .num {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .dim-card .dim-name {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    .dim-card .dim-desc {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dim-card .dim-threshold {
+      margin-top: 10px;
+      padding: 4px 8px;
+      background: var(--code-bg);
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: monospace;
+      color: var(--accent3);
+    }
+
+    /* Tags */
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .tag-haiku { background: rgba(76, 195, 247, 0.15); color: var(--accent2); }
+    .tag-sonnet { background: rgba(124, 106, 247, 0.15); color: var(--accent); }
+    .tag-opus { background: rgba(102, 187, 106, 0.15); color: var(--accent3); }
+    .tag-new { background: rgba(255, 167, 38, 0.15); color: var(--warn); }
+    .tag-exist { background: rgba(255,255,255,0.06); color: var(--muted); }
+
+    /* Callout */
+    .callout {
+      display: flex;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .callout-icon { font-size: 18px; flex-shrink: 0; padding-top: 2px; }
+    .callout.warn { border-left: 3px solid var(--warn); }
+    .callout.info { border-left: 3px solid var(--accent2); }
+    .callout.success { border-left: 3px solid var(--accent3); }
+
+    /* Step list */
+    .steps { counter-reset: steps; list-style: none; }
+    .steps li {
+      counter-increment: steps;
+      display: flex;
+      gap: 16px;
+      margin-bottom: 20px;
+      align-items: flex-start;
+    }
+    .steps li::before {
+      content: counter(steps);
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .step-content h4 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .step-content p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 0;
+    }
+
+    /* Comparison */
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .compare-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    .compare-box h4 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .compare-box.before { border-top: 2px solid var(--muted); }
+    .compare-box.after { border-top: 2px solid var(--accent3); }
+    .compare-box ul { list-style: none; padding: 0; }
+    .compare-box ul li {
+      padding: 5px 0;
+      font-size: 13px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .compare-box ul li:last-child { border-bottom: none; }
+    .compare-box.after ul li { color: var(--text); }
+
+    /* TOC */
+    .toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 40px;
+    }
+    .toc h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 12px; }
+    .toc ol { padding-left: 20px; }
+    .toc li { margin-bottom: 6px; font-size: 14px; }
+    .toc a { color: var(--text); }
+    .toc a:hover { color: var(--accent); }
+
+    hr { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
+
+    @media (max-width: 700px) {
+      .compare { grid-template-columns: 1fr; }
+      .flow { flex-direction: column; align-items: flex-start; }
+      .flow-arrow { transform: rotate(90deg); padding: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-tag">设计文档 v1.4 · 已修订（flywheel + 终点确认 / 二元 / Opus judge）</div>
+    <h1>Enhanced SDD Workflow<br /><span>Plan Quality Judge Layer</span></h1>
+    <p class="hero-sub">
+      在现有 Spec-Driven Development (SDD) 四门控流程基础上，增加一个 LLM Judge 层，
+      在 PLAN → TASKS 之间自动评估计划质量，防止"计划太细过时"或"计划太粗产生歧义"的问题。
+    </p>
+    <div class="hero-meta">
+      <span>📄 基础项目：<code>sdd-install</code></span>
+      <span>🧠 参考来源：CodeRabbit + Anthropic Evals + AdaRubric</span>
+      <span>📅 2026-06-03</span>
+    </div>
+  </div>
+
+  <!-- Revision banner -->
+  <div class="callout warn" style="margin-bottom:40px; border-left:3px solid var(--warn)">
+    <div class="callout-icon">📝</div>
+    <div>
+      <strong>v1.1–v1.4 修订说明（基于 agent team 审查 + 你的决策）</strong><br/>
+      本版修正了以下问题：(1) <strong>架构选型限定为 LTS 稳定特性</strong>——不依赖 Dynamic Workflows 等预览特性，judge 维度抽取为 <code>.claude/agents/</code> 子代理定义 + skill 内薄编排（详见<a href="#archdesign">第六节</a>）；
+      (2) 统一 <strong>5 核心维 + D6 条件维</strong> 的维度计数，修正聚合 prompt 漏掉 D6 的 bug；
+      (5) 标注 BP1/BP2 与现有 SPEC 模板已有字段的<strong>重叠</strong>，改为增强而非重复；
+      (6) 区分忠实于博客的内容与本方案的<strong>原创演绎</strong>（judge 维度集、judge 模型分层、强制门均为本方案设计，非博客原文）。<br/>
+      <strong>v1.2 增补</strong>：(8) <strong>所有 judge 维度（含聚合、BP1/2/4 评判）统一用最强模型 Opus</strong>，预处理/SPEC/PLAN 用次强 Sonnet，Haiku 退出该路径；
+      (9) <strong>每维度一个隔离 subagent</strong>，judge 间不共享 context、不横向传递判定，消除相互影响。<br/>
+      <strong>v1.3–v1.4 决策（你拍板）</strong>：(10) Gate 2.5 = <strong>硬门（无 override）+ 自治 Flywheel + 终点单次确认</strong>——FAIL 时 Opus reviser 自动修订 PLAN 重判至 PASS，<strong>PASS 后停一次 [y/n/edit]</strong> 再进 Gate 3，硬边界（3 次迭代 / SPEC §6 / 死胡同）才 HALT；
+      (11) judge 评分<strong>全部二元 PASS/FAIL/UNKNOWN</strong>（弃用 1–5 刻度），对齐 Anthropic Evals。
+    </div>
+  </div>
+
+  <!-- TOC -->
+  <div class="toc">
+    <h3>目录</h3>
+    <ol>
+      <li><a href="#background">背景：CodeRabbit 的 LLM Judge 系统</a></li>
+      <li><a href="#current">现有 SDD 工作流分析</a></li>
+      <li><a href="#problem">核心问题：PLAN 的质量无法自动评估</a></li>
+      <li><a href="#design">增强方案：Gate 2.5 — Plan Quality Judge</a></li>
+      <li><a href="#dimensions">Judge 评分维度设计（5 维度）</a></li>
+      <li><a href="#archdesign">架构选型：Skill 内嵌 Workflow 模式</a></li>
+      <li><a href="#pipeline">Judge Pipeline 架构（无 DeepEval）</a></li>
+      <li><a href="#prompts">Judge Prompt 模板</a></li>
+      <li><a href="#integration">与现有 SKILL.md 的集成方案</a></li>
+      <li><a href="#files">需要修改的文件清单</a></li>
+      <li><a href="#bestpractices">CodeRabbit Best Practices 整合方案</a></li>
+    </ol>
+  </div>
+
+  <!-- 1. Background -->
+  <div class="section" id="background">
+    <div class="section-label">第一节</div>
+    <h2>背景：CodeRabbit 的 LLM Judge 系统</h2>
+    <p>
+      <a href="https://claude.com/blog/how-coderabbit-used-claude-to-build-an-agent-orchestration-system" target="_blank">
+        CodeRabbit 博客
+      </a> 描述了一个在代码生成之前插入 planning 层的 agent 系统，
+      并通过 <strong>LLM judges 库</strong> 对计划质量进行多维度评估。
+    </p>
+
+    <div class="card-grid">
+      <div class="card accent-left">
+        <h3>核心架构决策</h3>
+        <p style="font-size:13px; color:var(--muted); margin:0">
+          在需求直接进入代码生成之前，先经过一个 planning 层（生成 PRD），由人工或 LLM judge 审核后才进入实现阶段。
+          这是"质量门控"而非"事后检查"。
+        </p>
+      </div>
+      <div class="card accent-left-blue">
+        <h3>LLM Judge 库</h3>
+        <p style="font-size:13px; color:var(--muted); margin:0">
+          从手工调优的示例 + 人工检查起步，逐步构建 LLM judge 库，
+          对计划质量的<strong>具体维度</strong>进行评分，而非整体评分。
+        </p>
+      </div>
+      <div class="card accent-left-warn">
+        <h3>关键发现：抽象层级问题</h3>
+        <p style="font-size:13px; color:var(--muted); margin:0">
+          计划太细 → 代码库一变就过时。<br/>
+          计划太粗 → agent 自行填充假设，回到原点。<br/>
+          找到"恰当抽象层级"需要可量化的评估指标。
+        </p>
+      </div>
+      <div class="card accent-left-green">
+        <h3>多模型编排</h3>
+        <p style="font-size:13px; color:var(--muted); margin:0">
+          Opus 驱动高层策略 → Sonnet 做结构化推理 → Haiku 做细粒度工具调用。
+          judge 本身也遵循同样的模型分层原则。
+        </p>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 24px;">参考实现选型结论</h3>
+    <table>
+      <thead>
+        <tr><th>来源</th><th>采纳内容</th><th>舍弃原因</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Anthropic Evals 方法论</strong></td>
+          <td>Rubric 设计原则、judge 校准方法、trajectory vs outcome 分离</td>
+          <td>— (采纳)</td>
+        </tr>
+        <tr>
+          <td><strong>AdaRubric (arXiv 2603.21362)</strong></td>
+          <td>动态 rubric 生成、DimensionAwareFilter（维度独立不互掩）</td>
+          <td>— (采纳核心思想)</td>
+        </tr>
+        <tr>
+          <td><strong>DeepEval</strong></td>
+          <td>—</td>
+          <td>依赖太重，不适合嵌入轻量级 skill</td>
+        </tr>
+        <tr>
+          <td><strong>microsoft/waza quality</strong></td>
+          <td>—</td>
+          <td>评估 skill 指令本身，不评估 plan output，场景不符</td>
+        </tr>
+        <tr>
+          <td><strong>JudgeLM</strong></td>
+          <td>—</td>
+          <td>需要 fine-tune 模型，引入新依赖</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout warn">
+      <div class="callout-icon">⚠️</div>
+      <div>
+        <strong>忠实度声明</strong>：博客原文支持的是——planning 层先于 codegen、plan 本身是 quality gate、从 hand-tuned examples 起步建 judge 库、抽象层级权衡。
+        但以下为<strong>本方案的原创演绎，非博客内容</strong>：(a) 将 judge 设为阻断流程的 pass/fail 门（博客只说 plan 是 gate，未把 judge 描述成硬门）；
+        (b) D1–D6 评的是 plan 文档内部，而博客的 judge 评的是<em>下游结果</em>（代码能否跑、是否超 scope、token 用量）；
+        (c) "judge 自身遵循 Opus/Sonnet/Haiku 分层"是推断，博客未提 judge 用什么模型。
+        <code>DimensionAwareFilter</code> 来自 AdaRubric，非 CodeRabbit。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 2. Current -->
+  <div class="section" id="current">
+    <div class="section-label">第二节</div>
+    <h2>现有 SDD 工作流分析</h2>
+
+    <div class="flow">
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 1<br/>SPECIFY</div>
+        <div class="flow-label">SPEC.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 2<br/>PLAN</div>
+        <div class="flow-label">PLAN.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 3<br/>TASKS</div>
+        <div class="flow-label">TASKS.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 4<br/>IMPLEMENT</div>
+        <div class="flow-label">code + tests</div>
+      </div>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <h3>Gate 1 SPECIFY</h3>
+        <p style="font-size:13px;color:var(--muted);margin:0">
+          并行启动 Explore + WebSearch agent，从代码库和外部来源收集证据，
+          推导 SPEC.md（7 个 section：Assumptions + §1–§6）。<br/>
+          规则：<strong>derive or flag，不猜测</strong>。
+        </p>
+      </div>
+      <div class="card">
+        <h3>Gate 2 PLAN</h3>
+        <p style="font-size:13px;color:var(--muted);margin:0">
+          启动 Plan subagent，产出模块划分、数据模型、接口契约、实现序列。
+          有 Constitutional Gates 自检（4项）。<br/>
+          当前缺失：<strong style="color:var(--warn)">无量化质量评分，依赖人工判断</strong>。
+        </p>
+      </div>
+      <div class="card">
+        <h3>Gate 3 TASKS</h3>
+        <p style="font-size:13px;color:var(--muted);margin:0">
+          将 PLAN 分解为可验证的任务单元，每个任务有 Acceptance + Verify 命令。
+        </p>
+      </div>
+      <div class="card">
+        <h3>Gate 4 IMPLEMENT</h3>
+        <p style="font-size:13px;color:var(--muted);margin:0">
+          TDD：先写测试再实现。Flywheel 规则：失败自动诊断修复循环，
+          3次迭代后才上报用户。
+        </p>
+      </div>
+    </div>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div>
+        <strong>现有工作流的质量保障</strong>：Gate 2 有 Constitutional Gates 自检（简洁性、反抽象、集成优先、测试优先），
+        Gate 4 有 Self-audit 表格。但 <strong>PLAN 质量</strong> 的评估完全依赖人工 <code>y / n / edit</code>，
+        没有任何量化评分机制。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 3. Problem -->
+  <div class="section" id="problem">
+    <div class="section-label">第三节</div>
+    <h2>核心问题：PLAN 的质量无法自动评估</h2>
+
+    <div class="compare">
+      <div class="compare-box before">
+        <h4>现有流程的盲区</h4>
+        <ul>
+          <li>计划抽象层级靠人感知，无量化</li>
+          <li>Constitutional Gates 是布尔值，不是评分</li>
+          <li>SPEC 与 PLAN 的对齐度无法自动验证</li>
+          <li>scope creep 风险无法在 TASKS 前拦截</li>
+          <li>隐含假设可能在 PLAN 层被遗漏</li>
+          <li>人工审核是唯一质量门控，易疲劳</li>
+        </ul>
+      </div>
+      <div class="compare-box after">
+        <h4>增强后解决的问题</h4>
+        <ul>
+          <li>5个维度量化评分，每维度独立输出</li>
+          <li>抽象层级有目标区间（2–4 / 5），可校准</li>
+          <li>SPEC 需求覆盖率自动计算（每条要求映射追踪）</li>
+          <li>Scope containment 与 SPEC §6 边界自动对照</li>
+          <li>未解决的 [NEEDS CLARIFICATION] 自动检测</li>
+          <li>人工只需审核 judge 已标记的具体维度问题</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-icon">⚠️</div>
+      <div>
+        <strong>设计决策（受 CodeRabbit 启发，非其原文）</strong>：
+        博客强调"plan 本身是 quality gate"。本方案据此把 Gate 2.5 设为
+        <strong>硬门（hard gate，无 override）</strong>——judge 全部维度 PASS 才推进 Gate 3。
+        FAIL 时<strong>不退回等人工</strong>，而是触发 <strong>Flywheel 自动修订 PLAN 并重判</strong>，循环至 PASS；
+        <strong>PASS 后做一次终点确认</strong>（展示修订摘要 + judge log，[y / n / edit]）再进 Gate 3。
+        仅在硬边界（3 次迭代仍 FAIL / SPEC §6 冲突 / 架构死胡同）才 HALT 上报。用户无法强制越过失败的 judge，但保留终点否决/编辑权。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 4. Design -->
+  <div class="section" id="design">
+    <div class="section-label">第四节</div>
+    <h2>增强方案：Gate 2.5 — Plan Quality Judge</h2>
+
+    <p>在 Gate 2 完成后、用户确认前，自动插入一个 <strong>Plan Quality Judge</strong> 步骤。
+    Judge 通过则提示用户确认，Judge 失败则直接返回具体改进建议，无需用户手动发现问题。</p>
+
+    <div class="flow">
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 1<br/>SPECIFY</div>
+        <div class="flow-label">SPEC.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 2<br/>PLAN</div>
+        <div class="flow-label">PLAN.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box new">Gate 2.5<br/>JUDGE ✦</div>
+        <div class="flow-label">quality report</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 3<br/>TASKS</div>
+        <div class="flow-label">TASKS.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 4<br/>IMPLEMENT</div>
+        <div class="flow-label">code + tests</div>
+      </div>
+    </div>
+
+    <div class="callout success">
+      <div class="callout-icon">✅</div>
+      <div>
+        Gate 2.5 <strong>自动触发</strong>。Judge 判断直接决定流程走向：
+        <strong>任意 FAIL/UNKNOWN → 自动进入 Flywheel</strong>：reviser 按建议自动改 PLAN → 重判，循环至全部 PASS（中途无需用户介入修订）。
+        <strong>全部 PASS → 展示修订摘要 + judge log，单次 <code>y</code> 确认后进 Gate 3</strong>（终点人工兜底，可 n / edit）。
+        硬门：<strong>无 override</strong>；仅在硬边界（3 次 flywheel 仍 FAIL / SPEC §6 冲突 / 架构死胡同）才 HALT 上报。
+      </div>
+    </div>
+
+    <h3>Judge 失败的处理流程</h3>
+    <pre>Gate 2 PLAN 写入完成
+  ↓
+Gate 2.5 自动运行 Judge Pipeline（Sonnet extract → Opus 二元 judges ×5/6 隔离 → Opus 聚合）
+  ↓
+[D3 Scope Containment = FAIL]  module B 引入 SPEC §6 未授权功能 X
+  ↓
+聚合输出可执行建议: "将 module B 拆为 B_core（scope 内）+ B_extended（移到 Open Questions）"
+  ↓
+FLYWHEEL: Opus reviser 自动把建议应用到 PLAN.md  ← 无需用户介入
+  ↓
+重新运行 Judge Pipeline（迭代计数 +1）
+  ↓
+全部 PASS ──► 展示「修订摘要 + 最终 judge log」，提示 "Gate 2.5 PASS (N 次自动修订). Proceed to Gate 3? [y / n / edit]"
+  │              y → Gate 3   |   edit → 用户改 → 回到 flywheel   |   n → halt
+  │
+  └─ 仍 FAIL 且达到硬边界（第 3 次迭代 / SPEC §6 冲突 / 架构死胡同）
+        ──► HALT，上报用户完整 judge + 修订历史（无 override，不可强推）</pre>
+
+    <div class="callout warn">
+      <div class="callout-icon">⚖️</div>
+      <div>
+        <strong>人工把关已通过"终点单次确认"恢复</strong>：
+        Flywheel 自动修订时不打扰用户；但 <strong>PASS 后仍停一次</strong>，展示修订摘要 + judge log，等用户 [y / n / edit]——
+        因此 Gate 2 <strong>仍保留人工确认</strong>，只是从"逐轮手改"简化为"终点一次复核"，与 SDD "每个 gate 停下确认" 原则对齐。
+        这也缓解 reviser 与 judge 同为 Opus 的 reward-hacking 风险（flywheel 可能"刷分"收敛到骗过 judge）：
+        人工在终点看到全部改动 + 每轮 "## Judge log" 留痕，叠加 3 次迭代硬边界、二元判定必带证据、下游 BP4 人工复核。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 5. Dimensions -->
+  <div class="section" id="dimensions">
+    <div class="section-label">第五节</div>
+    <h2>Judge 评分维度设计（5 核心维度 + D6 条件维度）</h2>
+
+    <p>
+      借鉴 AdaRubric 的 <strong>DimensionAwareFilter</strong> 原则：
+      每个维度独立给出<strong>二元 PASS / FAIL（+ 书面理由 + 证据引用，允许 UNKNOWN 弃权）</strong>，
+      任意维度 FAIL 都会导致整体 FAIL，不存在"高分掩盖低分"。
+    </p>
+
+    <div class="dim-grid">
+      <div class="dim-card">
+        <div class="num">D1</div>
+        <div class="dim-name">Abstraction Level</div>
+        <div class="dim-desc">计划的粒度是否在"恰当层级"：不过于具体（函数调用级别）也不过于宏观（一句话描述）</div>
+        <div class="dim-threshold">二元 PASS/FAIL + 证据<br/>FAIL = 太细(函数级) 或 太粗(一句话)</div>
+      </div>
+      <div class="dim-card">
+        <div class="num">D2</div>
+        <div class="dim-name">SPEC Fidelity</div>
+        <div class="dim-desc">SPEC §1 中每一条 Success Criteria 是否都有对应的 PLAN 组件明确承接</div>
+        <div class="dim-threshold">Coverage% = 覆盖条数 / 总条数<br/>Pass threshold: ≥ 100%</div>
+      </div>
+      <div class="dim-card">
+        <div class="num">D3</div>
+        <div class="dim-name">Scope Containment</div>
+        <div class="dim-desc">PLAN 中是否引入了 SPEC §6 Boundaries 未授权的功能或依赖</div>
+        <div class="dim-threshold">二元 PASS/FAIL + 证据<br/>有任一越界项 → FAIL</div>
+      </div>
+      <div class="dim-card">
+        <div class="num">D4</div>
+        <div class="dim-name">Assumption Explicitness</div>
+        <div class="dim-desc">PLAN 是否遗留了未解决的 [NEEDS CLARIFICATION] 项，或引入了新的隐含假设</div>
+        <div class="dim-threshold">Pass: 0 个未解决项<br/>每个 -1（最低 0）</div>
+      </div>
+      <div class="dim-card">
+        <div class="num">D5</div>
+        <div class="dim-name">Implementation Actionability</div>
+        <div class="dim-desc">每个 PLAN 模块是否具体到可以被 Gate 3 分解为任务，无需进一步猜测</div>
+        <div class="dim-threshold">二元 PASS/FAIL + 证据<br/>"能否直接写 task" → 是/否</div>
+      </div>
+    </div>
+
+    <h3>维度评分与 Pass/Fail 汇总规则</h3>
+    <table>
+      <thead>
+        <tr><th>维度</th><th>评分方式</th><th>Pass 条件</th><th>Fail 时行动</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>D1 Abstraction Level</strong></td>
+          <td>二元 + 证据</td>
+          <td>抽象层级恰当</td>
+          <td>说明哪些模块太细/太粗，给出合并或拆分建议</td>
+        </tr>
+        <tr>
+          <td><strong>D2 SPEC Fidelity</strong></td>
+          <td>逐条覆盖率</td>
+          <td>100% 覆盖</td>
+          <td>列出未覆盖的 Success Criteria，要求补充对应模块</td>
+        </tr>
+        <tr>
+          <td><strong>D3 Scope Containment</strong></td>
+          <td>二元 + 证据</td>
+          <td>无越界项</td>
+          <td>列出具体越界项，引用 SPEC §6 对应条款</td>
+        </tr>
+        <tr>
+          <td><strong>D4 Assumption Explicitness</strong></td>
+          <td>计数</td>
+          <td>0 个未解决项</td>
+          <td>逐项列出隐含假设，要求转为 [NEEDS CLARIFICATION]</td>
+        </tr>
+        <tr>
+          <td><strong>D5 Actionability</strong></td>
+          <td>二元 + 证据</td>
+          <td>可直接分解任务</td>
+          <td>指出哪个模块描述过于模糊，给出具体化示例</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout info">
+      <div class="callout-icon">🔢</div>
+      <div>
+        <strong>维度计数说明</strong>：D1–D5 为<strong>核心维度</strong>，每次 Gate 2.5 都运行。
+        <strong>D6（Edge Case Coverage）是条件维度</strong>，仅当 feature 类型属于
+        auth/crud-api/data-pipeline/async-job/search 等高风险类型时才触发（见 BP3 第十一节）。
+        聚合时 D6 缺席记为 N/A、不计入 pass/fail；存在时与 D1–D5 同样适用 DimensionAwareFilter。
+      </div>
+    </div>
+
+    <div class="callout info">
+      <div class="callout-icon">📐</div>
+      <div>
+        <strong>校准说明</strong>：D1 的评分标准需要基于手工标注的示例进行校准，
+        这正是 CodeRabbit "hand-tuned examples" 的工程实践。
+        建议在 <code>_template/</code> 下增加 <code>JUDGE_EXAMPLES.md</code>，
+        存放 3–5 个带打分的 PLAN 示例作为 few-shot context。
+      </div>
+    </div>
+
+    <div class="callout success">
+      <div class="callout-icon">📊</div>
+      <div>
+        <strong>评分形式（已决策：全部二元）</strong>：
+        所有维度 D1–D6 一律输出 <strong>PASS / FAIL / UNKNOWN + 书面理由 + 证据引用</strong>，不用 1–5 数值刻度。
+        理由：对齐 Anthropic Evals（二元判定更稳定、可复现——两位专家应能独立得出同一 pass/fail）；
+        并规避 LLM 在细粒度刻度上校准差、聚集 3–4 的问题。
+        D2（覆盖率 100%）、D4（未解决项 = 0）本就是客观二元判据，保持不变；
+        <code>UNKNOWN</code> 用于证据不足时弃权，<strong>绝不静默当作 PASS</strong>（聚合层会显式 surface）。
+        <code>JUDGE_EXAMPLES.md</code> 保留，作为二元判定的 few-shot 边界示例（而非数值校准）。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 5.5 Architecture Decision -->
+  <div class="section" id="archdesign">
+    <div class="section-label">第六节</div>
+    <h2>架构选型：Skill 内嵌 Workflow 模式</h2>
+
+    <p>
+      在设计 Judge 层时面临一个核心问题：整个系统应该设计成 <strong>Skill</strong> 还是 <strong>Agentic Workflow</strong>？
+      结合 sdd-install 现有基础，答案是 <strong>Hybrid，且仅使用 LTS 稳定特性</strong>：
+      顶层保持 Skill；Judge 的各维度抽取为 <code>.claude/agents/</code> <strong>子代理定义</strong>（稳定特性）；
+      多步编排由主 agent 遵循 SKILL.md 中一段<strong>精简 prose</strong> 驱动。
+    </p>
+
+    <div class="callout info">
+      <div class="callout-icon">🔒</div>
+      <div>
+        <strong>不依赖预览特性</strong>：本方案<strong>刻意不使用</strong> Claude Code 的 Dynamic Workflows（research preview，可能在当前版本不可用）。
+        只用三个已稳定的能力：<strong>(1)</strong> 单消息内并行多 subagent 调用；
+        <strong>(2)</strong> 每次 subagent 调用可指定 <code>model</code>（judge=最强 Opus / 生成=次强 Sonnet 分层）；
+        <strong>(3)</strong> <code>.claude/agents/</code> 子代理定义（自带 model + 只读工具）。
+        代价：循环计数/分支/结构化传递<strong>无法获得运行时确定性保证</strong>，只能靠 prose 指令尽力执行——
+        因此编排逻辑必须保持简单（见下文"已知限制"）。
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-icon">🏗️</div>
+      <div>
+        <strong>模型分层原则（v1.2 — 按你的要求修订）</strong><br/>
+        <strong>Tier S（当前最强 = Opus 4.8）</strong>：所有<strong>质量评判</strong>步骤——D1–D6 维度 judge、DimensionAwareFilter 聚合，以及 Gate 1/4 的评判型检查（BP1 可量化、BP2 假设挖掘、BP4 意图对齐验证）。judge 校准是模型质量回报最高的环节（Anthropic Evals），故一律用最强模型，<strong>不为省成本降级</strong>。<br/>
+        <strong>Tier A（次强 = Sonnet 4.6）</strong>：会被人工或 Tier-S judge 复查的<strong>生成/分析</strong>工作——SPEC 派生、PLAN 分析、judge 预处理（extract 摘要 + rubric 生成）。<br/>
+        <strong>Haiku</strong>：从 spec/plan/judge 路径中<strong>移除</strong>。<br/>
+        权衡（你已明确接受）：judge 全用 Opus 显著增加成本与延迟——每个 plan 最多 6 个 Opus 维度 judge + 1 个 Opus 聚合，且可能 retry。
+      </div>
+    </div>
+
+    <div class="callout success">
+      <div class="callout-icon">🧱</div>
+      <div>
+        <strong>维度隔离（消灭 judge 间相互影响）</strong>：subagent 本就<strong>各自独立 context、互不共享</strong>（Claude Code 原生行为）——这正好满足你要的隔离。
+        因此<strong>每个维度一个 subagent（一个 agent 文件）</strong>，每个 judge 只看到中立的 extract 摘要 + 相关 SPEC 切片，<strong>看不到其他维度的判定</strong>。
+        唯一共享的是 extract 的客观摘要（事实，非判断），不会造成评判串味。判定只在 Step 4 聚合层汇合，<strong>绝不发生 judge→judge 的横向传递</strong>。
+        反例（必须避免）：把多个维度塞进同一个 subagent 顺序跑——它们会共享 context、污染独立性，违背 Anthropic "per-dimension isolated judge" 原则。
+      </div>
+    </div>
+
+    <div class="compare">
+      <div class="compare-box before" style="border-top-color: var(--accent)">
+        <h4>顶层 /sdd → 保持 Skill</h4>
+        <ul>
+          <li style="color:var(--text)">用户驱动、门控式交互</li>
+          <li style="color:var(--text)">/sdd gate1: → y → y → /sdd gate4 task 1</li>
+          <li style="color:var(--text)">每个 Gate 用户明确确认才推进</li>
+          <li style="color:var(--text)">现有 sdd-install 已是 Skill，保持一致</li>
+          <li style="color:var(--text)">Skill 原生支持内部启动 subagent</li>
+        </ul>
+      </div>
+      <div class="compare-box after">
+        <h4>Gate 2.5 内部 → Workflow 模式</h4>
+        <ul>
+          <li>多步骤、有状态、含分支和循环</li>
+          <li>并行启动 D1–D6 六个 judge</li>
+          <li>条件分支：基于 feature 类型动态选 checklist</li>
+          <li>自治 Flywheel：FAIL 自动修订 + 重判，硬边界才 HALT</li>
+          <li>对用户完全透明，无需额外操作</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout success">
+      <div class="callout-icon">✅</div>
+      <div>
+        <strong>关键洞察（已澄清）</strong>：严格说，"skill 启动 subagent"实为<strong>主 agent 遵循 skill 指令调用 Task/Agent 工具</strong>——
+        skill 是注入上下文的指令，不是可执行代码。现有 SKILL.md 在 Gate 1 已用此模式（并行 Explore + WebSearch），
+        Gate 2.5 是同一模式的扩展。但它<strong>不是"零改动"</strong>：为避免 skill 膨胀（见下文），judge 的 prompt 必须移到
+        <code>.claude/agents/</code> 子代理文件，SKILL.md 只保留薄薄的调用指令。
+      </div>
+    </div>
+
+    <h3>Skill 执行期间的动态 Agent 编排能力</h3>
+    <table>
+      <thead>
+        <tr><th>能力</th><th>描述</th><th>在 Judge Pipeline 的用法</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>单消息并行多 Agent</strong></td>
+          <td>在同一个 response 中发出多个 Agent tool call，同时跑</td>
+          <td>D1–D5 五个独立 Opus judge 同时启动（D6 条件并行）</td>
+        </tr>
+        <tr>
+          <td><strong>条件分支 Agent</strong></td>
+          <td>读取上下文后决定启动哪个 agent</td>
+          <td>D6 根据 feature_type 动态选 edge case checklist agent</td>
+        </tr>
+        <tr>
+          <td><strong>结果传递（手动穿线）</strong></td>
+          <td>subagent 只返回<strong>一段文本</strong>、不共享上下文；主 agent 须捕获 Step 1 文本并作为文本重新注入下游 prompt——无 typed JSON 对象自动流转</td>
+          <td>Step 1 摘要文本 → 主 agent 转贴给 Step 3 各 judge</td>
+        </tr>
+        <tr>
+          <td><strong>汇总合并层</strong></td>
+          <td>并行 agent 结束后，一个 agent 综合所有结果</td>
+          <td>DimensionAwareFilter Opus agent</td>
+        </tr>
+        <tr>
+          <td><strong>Flywheel（自治）</strong></td>
+          <td>FAIL → reviser 自动改 PLAN → 重判，循环至 PASS；prose 驱动计数，3 次迭代硬边界兜底（与 Gate 4 Flywheel 同构）</td>
+          <td>Judge FAIL/UNKNOWN → Opus reviser 应用建议 → 重判 → PASS 后终点单次确认 [y/n/edit] 进 Gate 3；硬边界 HALT 上报</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin-top: 24px">子代理文件布局（LTS 实现）</h3>
+    <p>各维度 judge 抽成独立子代理定义，SKILL.md 仅引用、不内联 prompt：</p>
+    <pre>.claude/agents/
+  judge-extract.md      # Sonnet（次强）: 提取 plan 摘要 + 分类 feature_type + 生成 rubric（预处理，非评判）
+  judge-d1.md           # Opus（最强）: 抽象层级
+  judge-d2.md           # Opus（最强）: SPEC 覆盖率
+  judge-d3.md           # Opus（最强）: scope containment
+  judge-d4.md           # Opus（最强）: 假设显式性（计数 + 主动探测）
+  judge-d5.md           # Opus（最强）: 可行动性
+  judge-d6.md           # Opus（最强）: edge case 覆盖（条件触发）
+  judge-aggregate.md    # Opus（最强）: DimensionAwareFilter 聚合 + 最终裁决
+  judge-revise.md       # Opus（最强）: Flywheel reviser — 按聚合建议自动改写 PLAN.md（唯一可写 PLAN 的 agent；judges 全只读）
+
+# 每个维度独立一个文件 = 每个 judge 跑在独立 context、互不可见（见下方"维度隔离"）
+# 每个文件 frontmatter 声明 model 与只读工具，例如：
+# ---
+# name: judge-d2
+# model: opus
+# tools: Read, Grep
+# ---</pre>
+
+    <div class="callout warn">
+      <div class="callout-icon">🚧</div>
+      <div>
+        <strong>已知限制（prose 编排的边界）</strong>：
+        (1) <strong>循环/计数不确定</strong>——Flywheel 的"3 次迭代硬边界"无运行时强制，靠模型遵守，长会话经 compaction 后可能漂移（与 Gate 4 Flywheel 同样的 prose 局限）；
+        (2) <strong>无法 typed 传递</strong>——跨 subagent 只能传文本；
+        (3) <strong>subagent 不能再 spawn subagent</strong>，故 judge 编排必须留在顶层主 agent，不能嵌进另一个 subagent。
+        因此编排指令要尽量短、扁平、容错。若未来需要 CI 级确定性，再考虑迁移到 Agent SDK（programmatic 循环 + JSON Schema 结构化输出）。
+      </div>
+    </div>
+
+    <h3 style="margin-top: 24px">/sdd judge 子命令（新增）</h3>
+    <p>
+      为支持在 SDD 主流程之外独立使用 Judge，新增 <code>/sdd judge</code> 子命令。
+      成本极低：在 SKILL.md 的 Invocation patterns 表中加一行，复用 Gate 2.5 的全部 pipeline 逻辑。
+    </p>
+
+    <pre>| Input                    | Action                                      |
+|--------------------------|---------------------------------------------|
+| /sdd judge               | 对 active feature 的 PLAN.md 运行 Judge     |
+| /sdd judge m2_auth       | 对指定 feature 的 PLAN.md 运行 Judge        |
+| /sdd judge --dims d2,d6  | 只运行指定维度（快速复查）                  |</pre>
+
+    <div class="callout info">
+      <div class="callout-icon">💡</div>
+      <div>
+        <code>/sdd judge</code> 的典型使用场景：手动修改了 PLAN.md 之后，
+        不想跑完整 Gate 2 流程，只想重新验证 Judge 是否通过。
+        或者对一个老 feature 的 PLAN 做质量回顾。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 6. Pipeline -->
+  <div class="section" id="pipeline">
+    <div class="section-label">第七节</div>
+    <h2>Judge Pipeline 架构（无 DeepEval，纯 Anthropic-native）</h2>
+
+    <p>
+      完全基于 Anthropic 官方 Evals 方法论实现，
+      使用 Claude 自身作为 judge：所有评判步骤一律用最强模型（Opus），预处理与生成用次强（Sonnet）。
+    </p>
+
+    <ul class="steps">
+      <li>
+        <div class="step-content">
+          <h4>Step 1 — 提取 PLAN 关键声明 <span class="tag tag-sonnet">Sonnet</span></h4>
+          <p>
+            读取 PLAN.md，提取：模块列表、每个模块的职责声明、接口契约摘要、Phase 序列。
+            同时读取 SPEC.md 的 §1（Success Criteria）和 §6（Boundaries）作为对照基准。
+            输出结构化的 JSON 摘要供后续步骤使用。
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-content">
+          <h4>Step 2 — 生成 task-specific rubric <span class="tag tag-sonnet">Sonnet</span></h4>
+          <p>
+            根据 PLAN 的类型（API 服务 / 数据 pipeline / CLI 工具 / 算法模块等）
+            动态生成适配当前任务的评分 rubric，细化各维度的具体判断标准。
+            例如：对 API 服务，D5 Actionability 会额外检查"接口签名是否完整"；
+            对数据 pipeline，会额外检查"数据流向是否明确"。
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-content">
+          <h4>Step 3 — 并行运行 5 核心维度 Judge（D6 条件追加） <span class="tag tag-opus">Opus</span> × D1–D6（各自隔离）</h4>
+          <p>
+            所有维度 judge 一律用<strong>最强模型 Opus</strong>——评判质量是回报最高的环节，不按维度"难易"降级。<br/>
+            每个维度是<strong>独立的 subagent（独立 context）</strong>，只接收中立的 extract 摘要 + 相关 SPEC 切片，看不到彼此判定。<br/>
+            D1–D5 共 5 个 judge 在单条消息内并行调用，互不依赖，最大化速度（D6 条件触发，可与之并行）。
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-content">
+          <h4>Step 4 — DimensionAwareFilter + 汇总 <span class="tag tag-opus">Opus</span></h4>
+          <p>
+            收集 5 个维度的结果。任意维度 FAIL → 整体 FAIL。
+            生成汇总报告：每个维度的分数、PASS/FAIL、具体证据引用、改进建议（可直接 copy-paste 到 PLAN.md）。
+          </p>
+        </div>
+      </li>
+      <li>
+        <div class="step-content">
+          <h4>Step 5 — 路由 + Flywheel（硬门，无 override，终点单次确认）</h4>
+          <p>
+            任意 FAIL/UNKNOWN → <strong>Flywheel</strong>：Opus reviser 自动按聚合建议改 PLAN.md → 从 Step 1 重判，迭代计数 +1（中途无需用户介入）。<br/>
+            全部 PASS → <strong>展示修订摘要 + judge log，单次确认</strong> "Proceed to Gate 3? [y / n / edit]"（y→Gate 3；edit→改后回到 flywheel；n→halt）。<br/>
+            硬边界（第 3 次迭代仍 FAIL / SPEC §6 冲突 / 架构死胡同）→ <strong>HALT</strong> 上报。无 override，不可强推。
+          </p>
+        </div>
+      </li>
+    </ul>
+
+    <h3>模型分层总结（对齐 CodeRabbit 架构）</h3>
+    <table>
+      <thead>
+        <tr><th>步骤</th><th>模型</th><th>原因</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Step 1 提取摘要（预处理）</td><td><span class="tag tag-sonnet">Sonnet</span></td><td>结构化信息提取，会被下游 judge 复查 → 次强即可</td></tr>
+        <tr><td>Step 2 生成 rubric（预处理）</td><td><span class="tag tag-sonnet">Sonnet</span></td><td>模板化生成，非评判步骤</td></tr>
+        <tr><td>Step 3 D1–D6 维度 judge</td><td><span class="tag tag-opus">Opus</span></td><td><strong>评判步骤 → 一律最强</strong>；每维度独立隔离 subagent</td></tr>
+        <tr><td>Step 4 DimensionAwareFilter 聚合</td><td><span class="tag tag-opus">Opus</span></td><td>最终裁决 + 改进建议，回报最高 → 最强</td></tr>
+        <tr><td>整体 orchestration（父级）</td><td><span class="tag tag-opus">Opus</span></td><td>SDD 流程顶层 orchestrator，judge 作为子步骤</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin-top: 24px">SKILL.md 并行 Agent 调用语法（具体写法）</h3>
+    <p>以下是 Gate 2.5 实际写入 SKILL.md 的 agent 编排指令，展示 Skill 内如何动态编排并行 Workflow：</p>
+
+    <pre>### Gate 2.5 — Plan Quality Judge Pipeline
+
+**Step 1** — Launch single subagent (model: SONNET — preprocessing, NOT judging):
+  - Task: extract plan summary + classify feature_type + generate task-specific rubric
+  - Input: PLAN.md + SPEC §1 + SPEC §6
+  - Output: neutral extract summary (facts only, no verdicts)
+  - Wait for result before proceeding (Step 2 depends on output)
+
+**Step 2** — Launch parallel judge block (single message, 5 concurrent calls).
+  Each dimension = its OWN isolated subagent, model: OPUS (strongest).
+  No judge sees another judge's output — only the neutral extract from Step 1.
+
+  Agent call → judge-d1 (model: opus)   Input: plan_modules + rubric
+  Agent call → judge-d2 (model: opus)   Input: spec_criteria + plan_modules
+  Agent call → judge-d3 (model: opus)   Input: plan_modules + spec_boundaries
+  Agent call → judge-d4 (model: opus)   Input: plan_modules + unresolved_clarifications
+  Agent call → judge-d5 (model: opus)   Input: spec_criteria + plan_modules
+
+  Wait for all five to complete.
+
+**Step 3** — [Conditional] If feature_type is one of: auth/crud-api/data-pipeline/async-job/search
+  Launch single isolated subagent → judge-d6 (model: OPUS)
+    Input: feature_type, spec_objective, plan_modules
+    Checklist: dynamically selected based on feature_type
+  Else: D6 = SKIP (record as N/A)
+
+**Step 4** — Launch single subagent → judge-aggregate (model: OPUS — final verdict):
+  Task: DimensionAwareFilter — aggregate D1–D6 results
+  Input: all dimension results from Steps 2–3 (verdicts only arrive here, never judge→judge)
+  Output: overall verdict (PASS/FAIL) + dimension table + action list
+
+**Step 5** — Route based on verdict (HARD GATE — no override; single endpoint confirm):
+  If FAIL or any UNKNOWN → FLYWHEEL (no user input needed mid-loop):
+             1. reviser subagent (Opus) auto-applies the aggregator's action list to PLAN.md
+             2. append a "## Judge log" entry to PLAN.md (iteration N, verdicts, what changed)
+             3. re-run from Step 1; iteration += 1
+             Loop until all PASS.
+  If all PASS → present revision summary + final Judge log, then ONE confirmation:
+             "Gate 2.5 PASS after N auto-revisions. Proceed to Gate 3? [y / n / edit]"
+             y → Gate 3   |   edit → user edits → re-enter flywheel   |   n → halt
+  Hard boundary → HALT + escalate full judge+revision history to user:
+             - 3rd iteration still FAIL, OR
+             - revision would touch SPEC §6 (boundary) — never self-authorize, OR
+             - architectural dead-end / no further progress between iterations
+  (counter/branch are prose-driven, best-effort — keep flat & simple; see "已知限制")</pre>
+
+    <div class="callout info">
+      <div class="callout-icon">💡</div>
+      <div>
+        <strong>为什么 Step 1 是顺序的，Step 2 是并行的</strong>：
+        Step 2 的三个 judge 都依赖 Step 1 的 <code>plan_modules_json</code> 输出，
+        所以 Step 1 必须先完成。Step 2 内部三个 judge 互不依赖，所以并行。
+        Step 3 的 D6 依赖 Step 1 的 <code>feature_type</code>，可以与 Step 2 并行——
+        但为了代码清晰，这里选择在 Step 2 之后运行（实际影响微乎其微）。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 7. Prompts -->
+  <div class="section" id="prompts">
+    <div class="section-label">第八节</div>
+    <h2>Judge Prompt 模板</h2>
+
+    <p>以下是嵌入 SKILL.md 的 judge prompt 模板，无需外部框架，直接作为 agent subagent 的 prompt 传入。</p>
+
+    <h3>Step 1 — 摘要提取 Prompt（Sonnet · 预处理）</h3>
+    <pre>You are a plan analyst. Extract structured information from the following PLAN.md.
+
+Output JSON with:
+- modules: [{name, responsibility, interfaces}]
+- phases: [{phase_name, items}]
+- spec_criteria: [list of success criteria copied from SPEC §1]
+- spec_boundaries: [list of "Always/Ask/Never" items from SPEC §6]
+- unresolved_clarifications: [any "[NEEDS CLARIFICATION]" items still present]
+
+Do not interpret or evaluate. Extract only.
+
+---
+SPEC §1 (Success Criteria):
+{spec_section_1}
+
+SPEC §6 (Boundaries):
+{spec_section_6}
+
+PLAN.md:
+{plan_content}</pre>
+
+    <h3>Step 3 — D2 SPEC Fidelity Judge Prompt（Opus）</h3>
+    <pre>You are a requirements traceability judge. Your task is to verify that every
+success criterion in the SPEC is addressed by at least one module in the PLAN.
+
+For each criterion, output:
+- criterion_text: [exact quote from SPEC §1]
+- covered_by: [module name(s) in PLAN, or "NOT COVERED"]
+- confidence: [high / medium / low]
+
+Then output:
+- coverage_pct: [integer 0-100]
+- verdict: PASS (if 100%) | FAIL | UNKNOWN (if a criterion is too vague to trace)
+- uncovered_items: [list of criteria not covered]
+
+Be strict: "relevant to" is not the same as "explicitly addressed by."
+
+---
+Success Criteria:
+{spec_criteria_json}
+
+PLAN modules:
+{plan_modules_json}</pre>
+
+    <h3>Step 3 — D1 Abstraction Level Judge Prompt（Opus）</h3>
+    <pre>You are a plan abstraction level judge. Decide a BINARY verdict — is each
+module at the RIGHT level of abstraction for a developer to act on?
+
+FAIL if too granular: describes specific functions, variables, line-level logic.
+FAIL if too abstract: one-liner descriptions that don't help a developer act.
+PASS if: module + responsibility + interface, no implementation detail,
+         no vague / overlapping responsibilities.
+
+Output:
+- verdict: PASS | FAIL | UNKNOWN   (UNKNOWN only if evidence is insufficient)
+- evidence: [2-3 exact quotes from PLAN that justify the verdict]
+- suggestion: [specific merge/split action to take if FAIL]
+
+Do NOT output a numeric score. Justify the binary verdict with quotes.
+
+---
+PLAN modules:
+{plan_modules_json}</pre>
+
+    <h3>Step 4 — DimensionAwareFilter + Report（Opus）</h3>
+    <pre>You are a plan quality aggregator. You have received judge verdicts for the
+core dimensions D1–D5, plus D6 if it was applicable (else d6_result = "N/A").
+Apply DimensionAwareFilter: a PASS in one dimension cannot excuse a FAIL in another.
+
+Rules:
+- Treat d6_result = "N/A" as not participating (do not count as PASS or FAIL).
+- If ANY participating dimension is FAIL → overall verdict = FAIL
+- All participating dimensions PASS → overall verdict = PASS
+- If any judge returned UNKNOWN → overall verdict = FAIL (blocked); surface it for resolution. Never treat UNKNOWN as PASS.
+
+Output a structured report:
+1. Overall verdict: PASS / FAIL
+2. Dimension summary table (D1–D6: verdict + one-line evidence quote; mark D6 N/A if skipped)
+3. If FAIL: prioritized action list (most critical fix first, with exact suggested text
+   changes that the auto-reviser (or user) can apply directly to PLAN.md)
+4. If PASS: brief confirmation + note any dimensions that were borderline
+
+---
+D1 result: {d1_result}
+D2 result: {d2_result}
+D3 result: {d3_result}
+D4 result: {d4_result}
+D5 result: {d5_result}
+D6 result: {d6_result}   # "N/A" if feature_type did not trigger D6</pre>
+  </div>
+
+  <hr />
+
+  <!-- 8. Integration -->
+  <div class="section" id="integration">
+    <div class="section-label">第九节</div>
+    <h2>与现有 SKILL.md 的集成方案</h2>
+
+    <p>Gate 2.5 作为 Gate 2 现有 Step 4（Constitutional 自检）与 Step 5（present）之间的
+    <strong>新 Step 4.5</strong> 嵌入，不修改 Gate 1/3/4 的<em>逻辑</em>；
+    但需新增 <code>.claude/agents/</code> 子代理文件与模板，并非"零改动"。</p>
+
+    <div class="card accent-left">
+      <h3>Gate 2 修改：在现有 Step 4（Constitutional Gate 自检）之后，Step 5（展示）之前，插入新的 Step 4.5</h3>
+      <pre style="margin-top:12px">## Gate 2: PLAN（增量修改）
+
+### Step 4 — constitutional gate self-check
+[不变]
+
+### Step 4.5 — Plan Quality Judge (NEW)  ← 插入此步骤
+
+Launch judge pipeline as parallel subagents:
+
+(judge prompts live in .claude/agents/judge-*.md — invoke, don't inline)
+
+**Step A** (Sonnet, preprocessing): judge-extract → neutral summary + feature_type + rubric
+**Step B** (Opus ×5, parallel, ISOLATED): judge-d1 ∥ judge-d2 ∥ judge-d3 ∥ judge-d4 ∥ judge-d5
+              — each its own context; no judge sees another's verdict
+**Step B'** (Opus, conditional, isolated): judge-d6 if feature_type ∈ {auth, crud-api, data-pipeline, async-job, search}
+
+Wait for all judges to complete, then:
+
+**Step C** (Opus): judge-aggregate (DimensionAwareFilter + report over D1–D6)
+
+**If verdict = FAIL or any UNKNOWN:**  (HARD GATE — no override)
+  FLYWHEEL (autonomous, no user input mid-loop):
+    reviser (Opus) auto-applies the action list to PLAN.md
+    + append "## Judge log" entry → re-run Step 4.5 (iteration += 1)
+    loop until PASS
+  HALT + escalate to user only at a hard boundary:
+    3rd iteration still FAIL / revision would touch SPEC §6 / architectural dead-end
+
+**If verdict = PASS:**
+  Present revision summary + final Judge log, then ONE endpoint confirmation:
+    "Gate 2.5 PASS after N auto-revisions. Proceed to Gate 3? [y / n / edit]"
+    y → Gate 3   |   edit → user edits → re-enter flywheel   |   n → halt
+
+### Step 5 — present for review
+[Flywheel 期间不停顿；仅在「PASS 终点」做一次确认，或「HALT」时上报]</pre>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 9. Files -->
+  <div class="section" id="files">
+    <div class="section-label">第十节</div>
+    <h2>需要修改的文件清单</h2>
+
+    <table>
+      <thead>
+        <tr><th>文件</th><th>操作</th><th>内容变更</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>skills/sdd/SKILL.md</code></td>
+          <td><span class="tag tag-new">修改</span></td>
+          <td>在 Gate 2 中插入 Step 4.5（薄编排：调用 judge-* 子代理）；新增 <code>/sdd judge</code> 和 <code>/sdd judge --dims</code> 子命令。<strong>judge prompt 不内联</strong>，移到 <code>.claude/agents/judge-*.md</code></td>
+        </tr>
+        <tr>
+          <td><code>.claude/agents/judge-*.md</code></td>
+          <td><span class="tag tag-new">新建</span></td>
+          <td>9 个子代理定义（extract + d1…d6 + aggregate + revise）。judges 全 Opus + 只读；extract 为 Sonnet；revise 为 Opus 且<strong>唯一可写 PLAN.md</strong>。承载全部 prompt，避免 SKILL.md 膨胀</td>
+        </tr>
+        <tr>
+          <td><code>CLAUDE.md</code></td>
+          <td><span class="tag tag-new">修改</span></td>
+          <td>在 Gate 表格中增加 "2.5 JUDGE" 行；core rules 说明 judge 是<strong>硬门（无 override）+ 自治 Flywheel + 终点单次确认</strong>：flywheel 期间不打扰用户，PASS 后停一次 [y/n/edit] 再进 Gate 3</td>
+        </tr>
+        <tr>
+          <td><code>_template/PLAN.md</code></td>
+          <td><span class="tag tag-new">修改</span></td>
+          <td>在 Constitutional Gates 之后增加 "Judge Checklist" 区域，预置 5 个维度的结果记录位置</td>
+        </tr>
+        <tr>
+          <td><code>_template/JUDGE_EXAMPLES.md</code></td>
+          <td><span class="tag tag-new">新建</span></td>
+          <td>3–5 个带评分的 PLAN 示例（few-shot calibration examples），用于 D1 抽象层级评分校准</td>
+        </tr>
+        <tr>
+          <td><code>skills/sdd/README.md</code></td>
+          <td><span class="tag tag-exist">更新</span></td>
+          <td>在 Gates 表格中增加 2.5 行，更新 Quick start 说明</td>
+        </tr>
+        <tr>
+          <td><code>README.md</code></td>
+          <td><span class="tag tag-exist">更新</span></td>
+          <td>文件 map 中增加 <code>_template/JUDGE_EXAMPLES.md</code> 条目</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout success">
+      <div class="callout-icon">🎯</div>
+      <div>
+        <strong>注</strong>：整合 CodeRabbit Best Practices 后，文件清单和实施优先级有所扩展。
+        完整版（含 BP1–BP4 带来的新文件和五阶段实施计划）见<a href="#bestpractices">第十节</a>。
+      </div>
+    </div>
+  </div>
+
+  <hr />
+
+  <!-- 10. Best Practices -->
+  <div class="section" id="bestpractices">
+    <div class="section-label">第十一节</div>
+    <h2>CodeRabbit Best Practices 整合方案</h2>
+
+    <p>
+      CodeRabbit 博客末尾总结了四条 best practices，是他们在生产环境中沉淀的工程经验。
+      这四条 BP 不只是建议，而是对 SDD 流程的具体扩展指令——
+      每条都有明确的落地位置和实现方式。
+    </p>
+
+    <div class="callout info">
+      <div class="callout-icon">ℹ️</div>
+      <div>
+        前面各节专注于 Gate 2.5 的 PLAN 质量评分和架构选型。
+        BP1/BP2 在 Gate 1 上游增加机制，BP3 新增 D6 维度（已纳入 Gate 2.5），
+        BP4 在 Gate 4 下游新增 Completion Record。
+        这四条 BP 分别对应流程的四个不同触点。
+      </div>
+    </div>
+
+    <h3 style="margin-top: 28px;">完整工作流（整合 Best Practices 后）</h3>
+
+    <div class="flow" style="flex-wrap: wrap; gap: 4px;">
+      <div class="flow-item">
+        <div class="flow-box new" style="width:130px; font-size:11px">Gate 1 SPECIFY<br/><span style="color:var(--warn);font-size:10px">+BP1 MPP Check<br/>+BP2 Assumption Mining</span></div>
+        <div class="flow-label">SPEC.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 2<br/>PLAN</div>
+        <div class="flow-label">PLAN.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box new" style="width:130px; font-size:11px">Gate 2.5 JUDGE<br/><span style="color:var(--warn);font-size:10px">D1–D5 + BP3 D6<br/>Edge Case Coverage</span></div>
+        <div class="flow-label">quality report</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box gate">Gate 3<br/>TASKS</div>
+        <div class="flow-label">TASKS.md</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-item">
+        <div class="flow-box new" style="width:130px; font-size:11px">Gate 4 IMPLEMENT<br/><span style="color:var(--warn);font-size:10px">+BP4 Completion<br/>Record</span></div>
+        <div class="flow-label">code + record</div>
+      </div>
+    </div>
+
+    <!-- BP1 -->
+    <div class="card accent-left" style="margin-top: 32px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:14px">
+        <h3 style="margin:0">BP1 — Define Clear Outcomes &amp; Metrics</h3>
+        <div>
+          <span class="tag tag-new">Gate 1 新增步骤</span>
+          <span class="tag tag-opus">Opus</span>
+        </div>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:14px">
+        原文：<em>"What outcome are you actually trying to create, and how do you measure? Define the Maximum Possible Product (MPP)."</em>
+      </p>
+
+      <h3>落地位置：Gate 1 新增 Step 3.5 — MPP &amp; Measurability Check</h3>
+      <p>在 SPEC.md 写入后、展示前（现有 Step 4 → Step 5 之间），自动运行一个 Opus 评判子检查：</p>
+      <ul style="padding-left: 20px; font-size:13px; color:var(--muted); margin-bottom: 14px;">
+        <li style="margin-bottom: 6px;"><strong>MPP 声明</strong>：要求 Claude 补充一行 "Maximum Possible Product"——如果这个 feature 完全成功，最理想的结果是什么？写入 SPEC §1 的 Objective 部分</li>
+        <li style="margin-bottom: 6px;"><strong>Measurability Check</strong>：逐条检查 Success Criteria，标记任何不含量化阈值的条目（如 "好用" → flag；"P95 &lt; 200ms" → pass）</li>
+        <li><strong>自动修正提示</strong>：对每个 flag 项给出量化建议（"请将 '响应快' 改为具体数值，例如 'P95 latency &lt; Xms'"）</li>
+      </ul>
+
+      <h3>Prompt 模板（Gate 1 Step 3.5，Opus）</h3>
+      <pre>You are a success-criteria measurability judge.
+
+Task 1 — MPP: In one sentence, describe the Maximum Possible Product:
+"If this feature is fully successful, the ideal outcome is: ___"
+This should be concrete and ambitious, not vague.
+
+Task 2 — Measurability: For each success criterion below, classify as:
+- MEASURABLE: contains a specific threshold, number, or binary pass/fail condition
+- VAGUE: uses subjective language (fast, good, easy, better) without a number
+- BINARY: has a clear yes/no check but no quantitative target (acceptable)
+
+For each VAGUE item, suggest a specific measurable reformulation.
+
+---
+Success Criteria from SPEC §1:
+{spec_criteria_list}
+
+Output:
+mpp_statement: [one sentence]
+criteria_review: [{text, status, suggestion_if_vague}]
+vague_count: [integer]
+overall: PASS (vague_count == 0) or FAIL</pre>
+
+      <div class="callout info" style="margin-top:12px">
+        <div class="callout-icon">🔁</div>
+        <div>
+          <strong>与现有模板的关系</strong>：<code>_template/SPEC.md §1</code> 已要求 Success Criteria 可量化
+          （"not 'good UX', but P95 &lt; 200ms"）。BP1 不是新增要求，而是<strong>自动化执行这条已有规则</strong>；
+          只有 MPP Statement 才是真正的新增字段。
+        </div>
+      </div>
+    </div>
+
+    <!-- BP2 -->
+    <div class="card accent-left-blue">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:14px">
+        <h3 style="margin:0">BP2 — Surface Hidden Assumptions</h3>
+        <div>
+          <span class="tag tag-new">Gate 1 新增步骤</span>
+          <span class="tag tag-new">D4 增强</span>
+          <span class="tag tag-opus">Opus</span>
+        </div>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:14px">
+        原文：<em>"What assumptions are still implicit? Ask Claude to identify missing elements and areas where implicit assumptions are being made."</em>
+      </p>
+
+      <h3>落地位置 1：Gate 1 新增 Step 1.5 — Assumption Mining（主动挖掘）</h3>
+      <p>在研究阶段结束（Step 1 evidence bundle 生成后）、SPEC 派生（Step 3）之前，运行一个专门的"假设挖掘" subagent。
+      与 D4 的区别：<strong>D4 是被动计数</strong>（检查已标记的 NEEDS CLARIFICATION），
+      <strong>BP2 是主动探测</strong>（找出没有被标记但实际存在的隐含假设）。</p>
+
+      <pre>You are an assumption excavator. Given a feature goal and research evidence,
+identify what is being ASSUMED but not stated.
+
+Categories to check:
+- User/stakeholder assumptions (who uses this? how?)
+- Technical environment assumptions (OS, runtime, infra, auth)
+- Data assumptions (format, volume, availability, freshness)
+- Dependency assumptions (other services / teams / APIs)
+- Performance assumptions (load, latency, concurrency)
+- Security assumptions (trust model, permissions)
+- Rollback / failure assumptions (what happens when it breaks?)
+
+For each assumption found:
+- assumption: [what is being assumed]
+- category: [from the list above]
+- risk_if_wrong: [what breaks if this assumption is false]
+- action: "add to SPEC §2 Tech Stack" | "add to SPEC §6 Boundaries" | "add to Open Questions"
+
+---
+Feature goal: {goal}
+Evidence bundle: {evidence_summary}</pre>
+
+      <h3 style="margin-top:16px">落地位置 2：Gate 2.5 D4 增强</h3>
+      <p>
+        D4 维度从"计数 [NEEDS CLARIFICATION]"升级为"计数 + 主动探测"：
+        在 PLAN 层面再运行一次轻量版 Assumption Mining，
+        检查 PLAN 中是否引入了 SPEC 层面未披露的新假设（例如 PLAN 突然假设某个外部 API 一定可用）。
+      </p>
+
+      <div class="callout info" style="margin-top:12px">
+        <div class="callout-icon">🔁</div>
+        <div>
+          <strong>与现有模板的关系</strong>：<code>_template/SPEC.md</code> 已有 "Assumptions（surface before spec'ing）" 区块（Tech stack / Scale / Out of scope / Reusing 四项）。
+          BP2 的六类假设应<strong>合并进该区块作为子分类</strong>，不要新建第二个并列的假设列表。
+          同理，Gate 2.5 D4 中"计数未解决 [NEEDS CLARIFICATION]"的半截功能与
+          Gate 2 Step 1 已有的硬停（有未解决项即 STOP）<strong>重叠</strong>——D4 的真正新价值是"主动探测 PLAN 层新假设"，而非计数。
+        </div>
+      </div>
+    </div>
+
+    <!-- BP3 -->
+    <div class="card accent-left-warn">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:14px">
+        <h3 style="margin:0">BP3 — Anticipate Forgotten Workflows &amp; Edge Cases</h3>
+        <div>
+          <span class="tag tag-new">Gate 2.5 新增 D6 维度</span>
+          <span class="tag tag-opus">Opus</span>
+        </div>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:14px">
+        原文：<em>"What workflows or edge cases are easy to forget? Have Claude help identify overlooked workflows and edge cases."</em>
+      </p>
+
+      <h3>落地位置：Gate 2.5 新增 D6 — Edge Case Coverage</h3>
+      <p>
+        这是 BP 中最难自动化的一条，但也是最有价值的。
+        核心思路：根据 feature 类型（Auth / CRUD / 数据 pipeline / async job / UI component 等），
+        对照该类型"常见被遗忘的边界场景"清单，检查 PLAN 是否有覆盖。
+      </p>
+
+      <div class="dim-grid" style="margin-top:14px; margin-bottom:16px">
+        <div class="dim-card">
+          <div class="num">D6</div>
+          <div class="dim-name">Edge Case Coverage</div>
+          <div class="dim-desc">对照 feature 类型的常见遗漏模式，检查 PLAN 是否显式处理了典型边界场景</div>
+          <div class="dim-threshold">二元 PASS/FAIL + 证据<br/>模型: Opus（评判 → 最强）</div>
+        </div>
+      </div>
+
+      <h3>Prompt 模板（D6，Opus）</h3>
+      <pre>You are an edge-case completeness judge. Given a PLAN, identify workflows
+and edge cases that are EASY TO FORGET for this type of feature.
+
+Step 1 — Classify the feature type:
+[auth / crud-api / data-pipeline / async-job / search / ui-form / notification / other]
+
+Step 2 — Apply the appropriate checklist for that type. Examples:
+- auth: token expiry, concurrent login, password reset race condition, logout from all devices
+- crud-api: partial update, concurrent write conflict, soft delete vs hard delete, pagination edge (empty / last page)
+- data-pipeline: empty input, malformed record, partial failure recovery, idempotency on retry
+- async-job: job timeout, duplicate trigger, failure notification, dead letter queue
+- search: empty query, no results, special characters, very long query, stale index
+
+Step 3 — For each checklist item, classify:
+- COVERED: PLAN explicitly addresses this
+- IMPLICITLY_COVERED: PLAN likely handles it but doesn't state it
+- MISSING: not mentioned anywhere
+
+Output:
+- feature_type: [classified type]
+- checklist_applied: [list of items checked]
+- missing_items: [items not covered]
+- verdict: PASS | FAIL | UNKNOWN  (FAIL if any high-risk edge case for this type is MISSING)
+- suggestions: [specific PLAN additions for each missing item]
+
+---
+Feature type hint (from SPEC §1 Objective): {spec_objective}
+PLAN modules: {plan_modules_json}</pre>
+
+      <div class="callout info" style="margin-top:16px">
+        <div class="callout-icon">💡</div>
+        <div>
+          <strong>D6 与其他维度的关系</strong>：D6 是"遗漏检测"，其他 D1–D5 是"已有内容的质量评估"。
+          D6 FAIL 的修复动作是"补充 PLAN 内容"，不是修改已有内容。
+          因 D6 主观性最高，为避免硬门 + flywheel 在误报上空转：D6 仅当高风险 edge case <strong>明确 MISSING</strong> 时判 FAIL
+          （IMPLICITLY_COVERED 不判 FAIL），证据不足时输出 UNKNOWN 交人工；3 次迭代硬边界兜底防止 thrash。
+        </div>
+      </div>
+    </div>
+
+    <!-- BP4 -->
+    <div class="card accent-left-green">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; margin-bottom:14px">
+        <h3 style="margin:0">BP4 — Document &amp; Validate Outcomes</h3>
+        <div>
+          <span class="tag tag-new">Gate 4 新增收尾步骤</span>
+          <span class="tag tag-opus">Opus</span>
+        </div>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:14px">
+        原文：<em>"How will you know the output matches intent before rollout? Create a record of planning artifacts that can be saved and reused to verify alignment with original intent."</em>
+      </p>
+
+      <h3>落地位置：Gate 4 最后一个 Task 完成后，新增 Step 7 — Feature Completion Record</h3>
+      <p>
+        当所有 TASKS.md 中的 task 全部完成（最后一个 <code>/sdd gate4 task N</code> 结束），
+        自动生成 <code>COMPLETION_RECORD.md</code>，存放于 <code>&lt;feature_dir&gt;/</code>。
+        这份文档既是"rollout 前的意图对齐验证"，也是未来同类 feature 的 few-shot 参考。
+      </p>
+
+      <h3>COMPLETION_RECORD.md 结构</h3>
+      <pre># COMPLETION RECORD: {feature_slug}
+
+## Original Intent (from SPEC §1)
+[Copied verbatim from SPEC §1 Objective + Success Criteria at Gate 1 time]
+
+## MPP Statement (from BP1 check)
+[Maximum Possible Product declared at Gate 1]
+
+## What Was Built
+[Auto-generated summary: list of files created/modified, test results, Verify outcomes]
+
+## Intent Alignment Verdict
+For each Success Criterion:
+- ✅ ALIGNED: [criterion] → [evidence from implementation]
+- ⚠️ PARTIAL: [criterion] → [what's covered and what's not]
+- ❌ DRIFT: [criterion] → [how implementation diverged and why]
+
+## Assumptions That Proved True / False
+[From BP2 Assumption Mining: which assumptions held, which didn't]
+
+## Edge Cases Handled (from D6 judge)
+[List of edge cases the plan covered, and any that were deferred]
+
+## Reuse Notes (for future similar features)
+[What patterns, modules, or decisions from this feature are worth reusing]
+[What to do differently next time]</pre>
+
+      <div class="callout success" style="margin-top:16px">
+        <div class="callout-icon">♻️</div>
+        <div>
+          <strong>Completion Record 的双重价值</strong>：
+          (1) <strong>Rollout 验证</strong>：在上线前对照 SPEC §1，确认每条 Success Criteria 的对齐状态，
+          防止"代码 pass tests 但没解决业务问题"的情况；
+          (2) <strong>Knowledge accumulation</strong>：先写入 <code>&lt;feature_dir&gt;/COMPLETION_RECORD.md</code>，
+          再<strong>复制一份</strong>到 <code>&lt;experience&gt;/</code> 目录，成为下一个同类 feature 的 Gate 1 research evidence，形成知识飞轮。
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <h3 style="margin-top: 32px;">Best Practices 整合汇总</h3>
+    <table>
+      <thead>
+        <tr><th>Best Practice</th><th>触点</th><th>新增机制</th><th>模型</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>BP1 Clear Outcomes &amp; Metrics</strong></td>
+          <td>Gate 1 Step 3.5</td>
+          <td>MPP 声明 + Success Criteria 可量化检查</td>
+          <td><span class="tag tag-opus">Opus</span></td>
+        </tr>
+        <tr>
+          <td><strong>BP2 Surface Hidden Assumptions</strong></td>
+          <td>Gate 1 Step 1.5 + D4 增强</td>
+          <td>主动 Assumption Mining（6 类）+ PLAN 层新假设探测</td>
+          <td><span class="tag tag-opus">Opus</span></td>
+        </tr>
+        <tr>
+          <td><strong>BP3 Anticipate Edge Cases</strong></td>
+          <td>Gate 2.5 新增 D6</td>
+          <td>Feature 类型分类 + 对照常见遗漏模式清单打分</td>
+          <td><span class="tag tag-opus">Opus</span></td>
+        </tr>
+        <tr>
+          <td><strong>BP4 Document &amp; Validate Outcomes</strong></td>
+          <td>Gate 4 Step 7（新增）</td>
+          <td>自动生成 COMPLETION_RECORD.md，意图对齐验证 + 经验沉淀</td>
+          <td><span class="tag tag-opus">Opus</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>新增文件（BP 带来的额外变更）</h3>
+    <table>
+      <thead>
+        <tr><th>文件</th><th>操作</th><th>内容变更</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>skills/sdd/SKILL.md</code></td>
+          <td><span class="tag tag-new">追加修改</span></td>
+          <td>Gate 1 增加 Step 1.5（Assumption Mining）和 Step 3.5（MPP Check）；Gate 2.5 增加 D6 subagent；Gate 4 增加 Step 7（Completion Record）</td>
+        </tr>
+        <tr>
+          <td><code>_template/SPEC.md</code></td>
+          <td><span class="tag tag-new">修改</span></td>
+          <td>§1 Objective 新增 "MPP Statement" 字段；Assumptions 区块增加 BP2 六类假设分类提示</td>
+        </tr>
+        <tr>
+          <td><code>_template/COMPLETION_RECORD.md</code></td>
+          <td><span class="tag tag-new">新建</span></td>
+          <td>BP4 的 feature 完成记录模板，含意图对齐表、假设验证、edge case 记录、复用笔记</td>
+        </tr>
+        <tr>
+          <td><code>_template/JUDGE_EXAMPLES.md</code></td>
+          <td><span class="tag tag-new">扩充</span></td>
+          <td>在原有 D1–D5 校准示例基础上，增加 D6 Edge Case Coverage 的 few-shot 示例（3 种 feature 类型各一）</td>
+        </tr>
+        <tr>
+          <td><code>CLAUDE.md</code></td>
+          <td><span class="tag tag-new">追加修改</span></td>
+          <td>Core rules 增加 "BP4 Completion Record is mandatory after the last Gate 4 task"</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin-top: 24px">完整实施优先级（含 BP）</h3>
+    <table>
+      <thead>
+        <tr><th>阶段</th><th>实施内容</th><th>对应来源</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Phase 1（核心 Judge）</strong></td>
+          <td>Gate 2.5 + D2 SPEC Fidelity + D4 Assumption Explicitness</td>
+          <td>第五、六节</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2（全维度 Judge）</strong></td>
+          <td>D1 + D3 + D5 + D6 Edge Case Coverage</td>
+          <td>第五节 + BP3</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 3（上游增强）</strong></td>
+          <td>Gate 1 BP1 MPP Check + BP2 Assumption Mining</td>
+          <td>BP1 + BP2</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 4（知识飞轮）</strong></td>
+          <td>Gate 4 Completion Record + 沉入 experience/ 目录</td>
+          <td>BP4</td>
+        </tr>
+        <tr>
+          <td><strong>Phase 5（校准）</strong></td>
+          <td>JUDGE_EXAMPLES.md few-shot 校准（D1–D6 全覆盖）</td>
+          <td>第五节校准说明</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr />
+
+  <!-- Footer -->
+  <div style="text-align: center; color: var(--muted); font-size: 13px; padding-top: 16px;">
+    <p>
+      设计文档基于：
+      <a href="https://claude.com/blog/how-coderabbit-used-claude-to-build-an-agent-orchestration-system">CodeRabbit Blog</a> ·
+      <a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents">Anthropic Evals Guide</a> ·
+      <a href="https://arxiv.org/abs/2603.21362">AdaRubric (arXiv)</a> ·
+      sdd-install 项目（<code>/Users/chenyao/Desktop/Project/sdd-install</code>）
+    </p>
+    <p style="margin-top: 8px;">Enhanced SDD Workflow Design Document · 2026-06-03</p>
+  </div>
+
+</div>
+</body>
+</html>
