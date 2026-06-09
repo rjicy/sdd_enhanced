@@ -60,7 +60,7 @@ For each public surface (endpoint, function signature, CLI):
 
 ## Judge checklist (Gate 2.5 — filled by the judge pipeline, do not edit by hand)
 
-Binary verdict per dimension (PASS / FAIL / UNKNOWN). Any FAIL or UNKNOWN → overall FAIL.
+Binary verdict per dimension (PASS / FAIL / UNKNOWN). Aggregated by DimensionAwareFilter into a **three-way** overall verdict: any FAIL → **FAIL (revisable)** → Flywheel; any evidence-insufficient UNKNOWN → **BLOCKED** (not fixable by editing PLAN — needs SPEC / return to Gate 1); all PASS → **PASS**.
 
 | Dim | Name | Verdict | Evidence (one line) |
 |---|---|---|---|
@@ -71,7 +71,7 @@ Binary verdict per dimension (PASS / FAIL / UNKNOWN). Any FAIL or UNKNOWN → ov
 | D5 | Actionability |  |  |
 | D6 | Edge Case Coverage (conditional) | N/A |  |
 
-**Overall:** ____  ·  **Auto-revisions (N):** ____
+**Overall:** ____ (PASS / FAIL / BLOCKED)  ·  **Auto-revisions (N):** ____
 
 ---
 
@@ -93,7 +93,10 @@ New `[NEEDS CLARIFICATION]` items surfaced during planning. If any, go back to G
 
 ## Judge log (appended by Gate 2.5 — newest last)
 
-Each Flywheel iteration appends an entry here: verdicts before the revision and the exact
-changes the reviser applied. The final all-PASS report is appended on success.
+Each Flywheel iteration appends an entry headed `### Iteration N — <timestamp>` (verdicts before
+the revision + the exact changes the reviser applied). **Only `judge-revise` writes the
+`### Iteration ` heading** — the Gate 2.5 HALT cap counts `^### Iteration ` lines to derive the
+iteration number. The final PASS/FAIL/BLOCKED report from the aggregator is appended on
+completion and must **not** use that heading (or it would inflate the count).
 
 <!-- judge-revise / judge-aggregate append below this line -->

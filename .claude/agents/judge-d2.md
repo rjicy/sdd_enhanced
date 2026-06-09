@@ -26,6 +26,7 @@ Apply any extra checks in `task_rubric.d2_fidelity` (e.g. data-flow direction st
 {
   "dimension": "D2",
   "verdict": "PASS | FAIL | UNKNOWN",
+  "missing_evidence": ["UNKNOWN only: the specific SPEC/PLAN facts you lacked to decide (routes this UNKNOWN to BLOCKED, not the Flywheel — a PLAN rewrite can't manufacture missing evidence). [] for PASS/FAIL."],
   "coverage": [{"criterion": "<verbatim>", "covered_by": "<module(s) or NOT COVERED>", "confidence": "high|medium|low"}],
   "uncovered_items": ["<criteria not covered>"],
   "evidence": ["module/quote showing coverage or the gap"],

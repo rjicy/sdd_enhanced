@@ -36,7 +36,7 @@ Artifacts live under `<specs>/m<N>_<slug>/`. Milestone-level plans stay in `<exp
 ## Core rules
 
 - **Gates are sequential.** Never skip.
-- **Gate 2.5 is a hard gate (no override).** After PLAN is written, the Plan Quality Judge runs automatically: each dimension is an isolated Opus judge emitting a binary PASS/FAIL/UNKNOWN. On FAIL, an autonomous Flywheel (Opus reviser) edits PLAN.md and re-judges until all PASS or a hard boundary (3rd iteration / SPEC §6 / dead-end) HALTs. On all-PASS, you get **one** `[y / n / edit]` endpoint confirmation before Gate 3.
+- **Gate 2.5 is a hard gate (no override).** After PLAN is written, the Plan Quality Judge runs automatically: each dimension is an isolated Opus judge emitting a binary PASS/FAIL/UNKNOWN, aggregated into a **three-way** verdict — **PASS**, **FAIL (revisable)**, or **BLOCKED (evidence-insufficient UNKNOWN)**. On FAIL, an autonomous Flywheel (Opus reviser) edits PLAN.md and re-judges until all PASS or a hard boundary (3rd iteration, counted from PLAN.md's Judge log / SPEC §6 / dead-end) HALTs. On BLOCKED it does **not** flywheel — it HALTs and escalates, because missing evidence is fixed in the SPEC (or a return to Gate 1), not by rewriting the PLAN. On all-PASS, you get **one** `[y / n / edit]` endpoint confirmation before Gate 3.
 - **Judging uses the strongest model.** All dimension judges, the aggregator, the reviser, and the Gate-1/Gate-4 evaluative checks (BP1 measurability, BP2 assumption mining, BP4 completion record) run on Opus. SPEC derivation, PLAN analysis, and judge preprocessing run on Sonnet.
 - **SPEC is single source of truth.** If code diverges mid-implementation, update SPEC first. The reviser never self-authorizes a SPEC §6 boundary change.
 - **Derive from evidence, do not fabricate.** When SPEC fields are uncertain, the agent must cite research evidence or mark `[NEEDS CLARIFICATION: <missing evidence>]` — never invent defaults.
@@ -53,6 +53,7 @@ n                                      # halt
 edit                                   # pause; resume with `done`
 /sdd judge                             # run Gate 2.5 judge standalone on active PLAN.md
 /sdd judge --dims d2,d6                # re-check only named dimensions
+/sdd --init                            # first-run: create declared Project-paths dirs + seed milestone marker
 /sdd gate4 task <N>                    # execute specific task
 ```
 

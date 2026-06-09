@@ -26,6 +26,7 @@ Apply any extra checks in `task_rubric.d1_abstraction`.
 {
   "dimension": "D1",
   "verdict": "PASS | FAIL | UNKNOWN",
+  "missing_evidence": ["UNKNOWN only: the specific SPEC/PLAN facts you lacked to decide (routes this UNKNOWN to BLOCKED, not the Flywheel — a PLAN rewrite can't manufacture missing evidence). [] for PASS/FAIL."],
   "evidence": ["2-3 exact quotes from the PLAN that justify the verdict"],
   "suggestion": "specific merge/split action to take if FAIL (else empty)"
 }

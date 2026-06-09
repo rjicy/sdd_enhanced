@@ -35,6 +35,7 @@ This dimension has TWO parts:
 {
   "dimension": "D4",
   "verdict": "PASS | FAIL | UNKNOWN",
+  "missing_evidence": ["UNKNOWN only: the specific SPEC/PLAN facts you lacked to decide (routes this UNKNOWN to BLOCKED, not the Flywheel — a PLAN rewrite can't manufacture missing evidence). [] for PASS/FAIL."],
   "unresolved_clarifications": ["<remaining [NEEDS CLARIFICATION] items>"],
   "new_hidden_assumptions": [{"assumption": "", "category": "", "risk_if_wrong": ""}],
   "evidence": ["exact quotes from PLAN"],

@@ -26,6 +26,7 @@ signatures must be complete).
 {
   "dimension": "D5",
   "verdict": "PASS | FAIL | UNKNOWN",
+  "missing_evidence": ["UNKNOWN only: the specific SPEC/PLAN facts you lacked to decide (routes this UNKNOWN to BLOCKED, not the Flywheel — a PLAN rewrite can't manufacture missing evidence). [] for PASS/FAIL."],
   "vague_modules": [{"module": "", "missing": "what makes it un-actionable"}],
   "evidence": ["exact quotes from PLAN"],
   "suggestion": "concrete example of how to make the vaguest module actionable (else empty)"

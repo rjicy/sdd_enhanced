@@ -127,6 +127,8 @@ mkdir -p "$PROJ/specs" && cp -r "$SDD/specs/_template" "$PROJ/specs/_template"
 
 # 4. RUNTIME DIRECTORIES — required: Step 0.3 STOPs if any is missing.
 #    These names must match the Project paths table in step 5 (default: specs/experience/src/tests).
+#    (Alternative: skip this and run `/sdd --init` once inside the project — it creates the
+#     declared dirs AND seeds experience/CURRENT_MILESTONE=1 for you.)
 mkdir -p "$PROJ/specs" "$PROJ/experience" "$PROJ/src" "$PROJ/tests"
 
 # 5. CLAUDE.md — add the SDD section + Project paths to the PROJECT ROOT CLAUDE.md
@@ -137,8 +139,9 @@ cat "$SDD/CLAUDE.md"   # copy its SDD section into "$PROJ/CLAUDE.md"
 ```
 
 **Heads-up for a brand-new project:** `experience/` is empty, so Gate 1 can't infer the
-milestone `m<N>` and will ask. To skip the prompt, drop a stub `experience/M1_overview.md`
-(any short context) and features will land under `specs/m1_*`.
+milestone `m<N>` and will ask. Easiest fix: run `/sdd --init`, which seeds
+`experience/CURRENT_MILESTONE` with `1` so features land under `specs/m1_*` without a prompt.
+(You can also just create that one-line file yourself, or drop a stub `experience/m1_overview.md`.)
 
 **Model access:** the judge agents pin `model: opus` (judging) and `model: sonnet`
 (preprocessing) in their frontmatter — your Claude Code must be able to use those models, else
@@ -152,8 +155,9 @@ Reopen/reload Claude Code in `$PROJ` (so the skill + agents are discovered), the
 /sdd gate1: <one-sentence goal>
 ```
 
-If it enters Gate 1 (research → SPEC → stops at `[y / n / edit]`), you're set. If it reports a
-"directory missing, STOP", revisit step 4 (and confirm the Project paths table matches those dirs).
+If it enters Gate 1 (research → SPEC → stops at `[y / n / edit]`), you're set. If it reports
+"directory missing, STOP", run `/sdd --init` (or revisit step 4) and confirm the Project paths
+table matches those dirs.
 
 ## Usage
 
@@ -169,9 +173,10 @@ y                                  # → PLAN → Gate 2.5 judge (auto, hard gat
 
 ## Honest limitations
 
-- **Prose-driven control flow.** A `SKILL.md` is instructions, not code, so the Flywheel's loop
-  counting / branching / 3-iteration cap are best-effort (same as the existing Gate 4 Flywheel).
-  The hard cap and the endpoint human confirmation are the safety nets.
+- **Prose-driven control flow.** A `SKILL.md` is instructions, not code, so the Flywheel's
+  *branching* is best-effort. The *iteration count*, however, is file-derived — it counts
+  `### Iteration ` entries in PLAN.md's Judge log — so the 3-iteration HALT cap is enforceable and
+  survives cross-session resume. The hard cap + the endpoint human confirmation are the safety nets.
 - **LLM judges are probabilistic.** Per-dimension binary verdicts + required evidence quotes +
   the endpoint confirmation guard against an occasional false verdict, but can't eliminate it.
   `judge-revise` reads the SPEC and never self-authorizes a SPEC §6 change, which protects against

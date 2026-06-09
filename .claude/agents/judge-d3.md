@@ -25,6 +25,7 @@ Apply any extra checks in `task_rubric.d3_scope`.
 {
   "dimension": "D3",
   "verdict": "PASS | FAIL | UNKNOWN",
+  "missing_evidence": ["UNKNOWN only: the specific SPEC/PLAN facts you lacked to decide (routes this UNKNOWN to BLOCKED, not the Flywheel — a PLAN rewrite can't manufacture missing evidence). [] for PASS/FAIL."],
   "breaches": [{"plan_item": "<quote>", "violates_boundary": "<verbatim SPEC §6 clause>"}],
   "evidence": ["exact quotes from PLAN + SPEC §6"],
   "suggestion": "how to split/remove out-of-scope items (e.g. move to Open Questions) if FAIL"

@@ -36,6 +36,7 @@ to avoid churn:
   "dimension": "D6",
   "feature_type": "<confirmed type>",
   "verdict": "PASS | FAIL | UNKNOWN",
+  "missing_evidence": ["UNKNOWN only: the specific SPEC/PLAN facts you lacked to decide (routes this UNKNOWN to BLOCKED, not the Flywheel — a PLAN rewrite can't manufacture missing evidence). [] for PASS/FAIL."],
   "checklist": [{"item": "", "status": "COVERED|IMPLICITLY_COVERED|MISSING"}],
   "missing_items": ["high-risk items that are MISSING"],
   "suggestion": "specific PLAN additions for each missing item (else empty)"
